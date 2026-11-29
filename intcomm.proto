@@ -74,9 +74,8 @@ message GimbalStateData {
 message StreamCommand {
     optional bool   global_streaming = 1;
     optional uint32 stream_rate_hz   = 2;
-    optional bool   pan_pos_stream   = 3;
+    optional bool   pan_axis_stream  = 3;
     optional bool   pan_pid_stream   = 4;
-    optional bool   pan_motor_stream = 5;
 }
 
 enum SystemAction {
