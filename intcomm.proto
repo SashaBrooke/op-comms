@@ -62,6 +62,7 @@ enum WarningBit {
     TILT_MAG_HIGH      = 3;
     ENCODER_READ_RETRY = 4;
     WATCHDOG_REBOOT    = 5; // Set for the whole boot session
+    COMMS_LINK_DOWN    = 6; // Host link down briefly
 }
 
 // Disarming safety faults
@@ -74,6 +75,7 @@ enum FaultBit {
     TILT_ENCODER_FAIL = 5;
     HEALTH_MANAGER_STALL = 6;
     CONTROL_LOOP_STALL = 7;
+    COMMS_LINK_LOST    = 8; // Host link down too long to keep driving
 }
 
 // ============================================================================
