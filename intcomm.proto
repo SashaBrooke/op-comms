@@ -7,28 +7,73 @@ package opcomms.intcomm;
 // ============================================================================
 
 enum Axis {
-    AXIS_PAN     = 0;
-    AXIS_TILT    = 1;
-    AXIS_UNKNOWN = 2;
+    PAN     = 0;
+    TILT    = 1;
 }
 
 enum GimbalMode {
-    GIMBAL_MODE_FREE  = 0;
-    GIMBAL_MODE_ARMED = 1;
+    FREE   = 0;
+    HOMING = 1;
+    ARMED  = 2;
+}
+
+enum HomingPhase {
+    IDLE        = 0;
+    SEEK_LOWER  = 1;
+    CLEAR_LOWER = 2;
+    SEEK_UPPER  = 3;
+    CLEAR_UPPER = 4;
+    SEEK_MIDDLE = 5;
+    DONE        = 6;
 }
 
 enum MotorDirection {
-    MOTOR_DIR_CW      = 0;
-    MOTOR_DIR_CCW     = 1;
-    MOTOR_DIR_UNKNOWN = 2;
+    CW  = 0;
+    CCW = 1;
 }
 
 enum AckCode {
-    STATUS_OK               = 0;
-    STATUS_INVALID_DATA     = 1;
-    STATUS_OPERATION_FAILED = 2;
-    STATUS_OUT_OF_LIMITS    = 3;
-    STATUS_UNSET_LIMITS     = 4;
+    OK               = 0;
+    INVALID_DATA     = 1;
+    OPERATION_FAILED = 2;
+    OUT_OF_LIMITS    = 3;
+    UNSET_LIMITS     = 4;
+    FAULTS_ACTIVE    = 5;
+}
+
+enum SystemAction {
+    UNKNOWN     = 0;
+    CONFIG_READ = 1;
+    CONFIG_SAVE = 2;
+    GIMBAL_READ = 3;
+    GIMBAL_FREE = 4;
+    GIMBAL_ARM  = 5;
+    HEALTH_READ = 6;
+}
+
+// Warnings and faults: each value is a bit position in its own 32-bit mask,
+// so values must stay within 0..31. Append new entries at the end.
+
+// Non-disarming conditions
+enum WarningBit {
+    PAN_MAG_LOW        = 0;
+    PAN_MAG_HIGH       = 1;
+    TILT_MAG_LOW       = 2;
+    TILT_MAG_HIGH      = 3;
+    ENCODER_READ_RETRY = 4;
+    WATCHDOG_REBOOT    = 5; // Set for the whole boot session
+}
+
+// Disarming safety faults
+enum FaultBit {
+    PAN_LOWER_LIMIT   = 0;
+    PAN_UPPER_LIMIT   = 1;
+    TILT_LOWER_LIMIT  = 2;
+    TILT_UPPER_LIMIT  = 3;
+    PAN_ENCODER_FAIL  = 4;
+    TILT_ENCODER_FAIL = 5;
+    HEALTH_MANAGER_STALL = 6;
+    CONTROL_LOOP_STALL = 7;
 }
 
 // ============================================================================
@@ -67,6 +112,12 @@ message GimbalStateData {
     uint32     stream_rate_hz      = 7;
 }
 
+// Owned by the health manager. Bit positions are WarningBit/FaultBit
+message HealthStateData {
+    uint32 active_warnings = 1;
+    uint32 active_faults   = 2;
+}
+
 // ============================================================================
 // COMMAND PAYLOADS
 // ============================================================================
@@ -76,15 +127,6 @@ message StreamCommand {
     optional uint32 stream_rate_hz   = 2;
     optional bool   pan_axis_stream  = 3;
     optional bool   pan_pid_stream   = 4;
-}
-
-enum SystemAction {
-    ACTION_UNKNOWN     = 0;
-    ACTION_CONFIG_READ = 1;
-    ACTION_CONFIG_SAVE = 2;
-    ACTION_GIMBAL_READ = 3;
-    ACTION_GIMBAL_FREE = 4;
-    ACTION_GIMBAL_ARM  = 5;
 }
 
 message SetpointCommand {
@@ -134,10 +176,19 @@ message PidInfo {
     float output   = 7;
 }
 
+// Sent whenever warnings or faults change, and at a fixed rate. Bit positions are WarningBit/FaultBit
+message FaultReport {
+    uint32 active_warnings = 1; // Active now
+    uint32 active_faults   = 2;
+    uint32 raised_warnings = 3; // Active at any point since the last report
+    uint32 raised_faults   = 4;
+}
+
 message Stream {
     oneof data {
-        AxisInfo axis_info = 1;
-        PidInfo  pid_info  = 2;
+        AxisInfo    axis_info    = 1;
+        PidInfo     pid_info     = 2;
+        FaultReport fault_report = 3;
     }
 }
 
@@ -152,6 +203,7 @@ message Ack {
     oneof response_data {
         GimbalConfigData config_data = 3;
         GimbalStateData  state_data  = 4;
+        HealthStateData  health_data = 5;
     }
 }
 
