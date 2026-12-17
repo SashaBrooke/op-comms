@@ -25,6 +25,7 @@ enum HomingPhase {
     CLEAR_UPPER = 4;
     SEEK_MIDDLE = 5;
     DONE        = 6;
+    FAILED      = 7; // Timed out or found an invalid range. Limits stay unset
 }
 
 enum MotorDirection {
@@ -39,6 +40,7 @@ enum AckCode {
     OUT_OF_LIMITS    = 3;
     UNSET_LIMITS     = 4;
     FAULTS_ACTIVE    = 5;
+    HOMING_ACTIVE    = 6; // Refused because a homing run is in progress
 }
 
 enum SystemAction {
@@ -49,6 +51,7 @@ enum SystemAction {
     GIMBAL_FREE = 4;
     GIMBAL_ARM  = 5;
     HEALTH_READ = 6;
+    GIMBAL_HOME = 7;
 }
 
 // Warnings and faults: each value is a bit position in its own 32-bit mask,
@@ -63,6 +66,8 @@ enum WarningBit {
     ENCODER_READ_RETRY = 4;
     WATCHDOG_REBOOT    = 5; // Set for the whole boot session
     COMMS_LINK_DOWN    = 6; // Host link down briefly
+    PAN_HOMING_FAILED  = 7; // Until the next homing attempt
+    TILT_HOMING_FAILED = 8;
 }
 
 // Disarming safety faults
@@ -93,10 +98,15 @@ message PidParams {
     optional float int_lim_max = 8;
 }
 
+// Angles in degrees. Soft limits are the hardware limits moved in by a fixed
+// offset. -1 means unset, -2 continuous
 message AxisLimits {
-    float lower_limit = 1;
-    float upper_limit = 2;
-    bool  is_set      = 3;
+    float lower_limit    = 1; // Soft limits
+    float upper_limit    = 2;
+    bool  is_set         = 3;
+    float hw_lower_limit = 4; // Where the limit switches trip
+    float hw_upper_limit = 5;
+    bool  continuous     = 6; // Full rotation, no limit switches. Limits are not used
 }
 
 message GimbalConfigData {
@@ -112,6 +122,11 @@ message GimbalStateData {
     AxisLimits pan_limits          = 5;
     bool       streaming_global    = 6;
     uint32     stream_rate_hz      = 7;
+    HomingPhase pan_homing_phase   = 8;
+    AxisLimits  tilt_limits        = 9;
+    HomingPhase tilt_homing_phase  = 10;
+    float       tilt_setpoint      = 11;
+    float       tilt_current_angle = 12;
 }
 
 // Owned by the health manager. Bit positions are WarningBit/FaultBit
@@ -129,6 +144,9 @@ message StreamCommand {
     optional uint32 stream_rate_hz   = 2;
     optional bool   pan_axis_stream  = 3;
     optional bool   pan_pid_stream   = 4;
+    optional bool   status_stream    = 5;
+    optional bool   tilt_axis_stream = 6;
+    optional bool   tilt_pid_stream  = 7;
 }
 
 message SetpointCommand {
@@ -178,6 +196,13 @@ message PidInfo {
     float output   = 7;
 }
 
+// Sent at the stream rate, and whenever the homing phase changes
+message GimbalStatus {
+    GimbalMode  mode             = 1;
+    HomingPhase pan_homing_phase  = 2;
+    HomingPhase tilt_homing_phase = 3;
+}
+
 // Sent whenever warnings or faults change, and at a fixed rate. Bit positions are WarningBit/FaultBit
 message FaultReport {
     uint32 active_warnings = 1; // Active now
@@ -190,7 +215,8 @@ message Stream {
     oneof data {
         AxisInfo    axis_info    = 1;
         PidInfo     pid_info     = 2;
-        FaultReport fault_report = 3;
+        FaultReport  fault_report  = 3;
+        GimbalStatus gimbal_status = 4;
     }
 }
 
