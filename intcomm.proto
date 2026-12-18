@@ -96,6 +96,15 @@ message PidParams {
     optional float out_lim_max = 6;
     optional float int_lim_min = 7;
     optional float int_lim_max = 8;
+    optional float kv          = 9; // Velocity feedforward: output per raw count/s of planned velocity
+}
+
+// Motion planner limits, in deg/s and deg/s^2
+message MotionParams {
+    optional float max_vel      = 1; // Armed moves and tracking
+    optional float max_accel    = 2;
+    optional float homing_vel   = 3; // Homing (seek speed, and moves to the middle)
+    optional float homing_accel = 4;
 }
 
 // Angles in degrees. Soft limits are the hardware limits moved in by a fixed
@@ -110,8 +119,10 @@ message AxisLimits {
 }
 
 message GimbalConfigData {
-    PidParams pan_pid  = 1;
-    PidParams tilt_pid = 2;
+    PidParams    pan_pid     = 1;
+    PidParams    tilt_pid    = 2;
+    MotionParams pan_motion  = 3;
+    MotionParams tilt_motion = 4;
 }
 
 message GimbalStateData {
@@ -149,9 +160,12 @@ message StreamCommand {
     optional bool   tilt_pid_stream  = 7;
 }
 
+// A moving target: the firmware moves it on at `velocity` between commands,
+// and holds it still if no new command arrives within 250 ms
 message SetpointCommand {
-    Axis  axis     = 1;
-    float setpoint = 2;
+    Axis           axis     = 1;
+    float          setpoint = 2; // deg
+    optional float velocity = 3; // deg/s, 0 if absent (stationary target)
 }
 
 message PidSetCommand {
@@ -160,6 +174,15 @@ message PidSetCommand {
 }
 
 message PidRevertCommand {
+    Axis axis = 1;
+}
+
+message MotionSetCommand {
+    Axis         axis   = 1;
+    MotionParams params = 2;
+}
+
+message MotionRevertCommand {
     Axis axis = 1;
 }
 
@@ -172,6 +195,8 @@ message Command {
         SetpointCommand  setpoint_command   = 4;
         PidSetCommand    pid_set_command    = 5;
         PidRevertCommand pid_revert_command = 6;
+        MotionSetCommand    motion_set_command    = 7;
+        MotionRevertCommand motion_revert_command = 8;
     }
 }
 
@@ -186,14 +211,18 @@ message AxisInfo {
     uint32         motor_pwm = 4;
 }
 
+// Angles in degrees. Terms and outputs in controller output units
 message PidInfo {
-    Axis  axis     = 1;
-    float setpoint = 2;
-    float measured = 3;
-    float p_term   = 4;
-    float i_term   = 5;
-    float d_term   = 6;
-    float output   = 7;
+    Axis  axis              = 1;
+    float setpoint          = 2;  // Planned target this cycle
+    float measured          = 3;
+    float p_term            = 4;
+    float i_term            = 5;
+    float d_term            = 6;
+    float output            = 7;  // PID only (P + I + D, clamped), before feedforward
+    float feedforward       = 8;  // Kv * planned velocity
+    float total_output      = 9;  // output + feedforward, clamped: what drives the motor
+    float setpoint_velocity = 10; // Planned velocity, deg/s
 }
 
 // Sent at the stream rate, and whenever the homing phase changes
