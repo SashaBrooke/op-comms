@@ -52,6 +52,7 @@ enum SystemAction {
     GIMBAL_ARM  = 5;
     HEALTH_READ = 6;
     GIMBAL_HOME = 7;
+    CONFIG_READ_ACTIVE = 8; // Gains in use now (CONFIG_READ gives the saved ones)
 }
 
 // Warnings and faults: each value is a bit position in its own 32-bit mask,
@@ -138,6 +139,16 @@ message GimbalStateData {
     HomingPhase tilt_homing_phase  = 10;
     float       tilt_setpoint      = 11;
     float       tilt_current_angle = 12;
+    StreamFlags stream_flags       = 13;
+}
+
+// Per-stream toggles, as set by StreamCommand
+message StreamFlags {
+    bool pan_axis_stream  = 1;
+    bool pan_pid_stream   = 2;
+    bool tilt_axis_stream = 3;
+    bool tilt_pid_stream  = 4;
+    bool status_stream    = 5;
 }
 
 // Owned by the health manager. Bit positions are WarningBit/FaultBit
